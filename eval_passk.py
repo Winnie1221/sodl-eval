@@ -54,7 +54,18 @@ def grade(response, answer):
         return False
 
 
+def load_final_test_problems(bins):
+    """Fresh held-out set (yuqing-wu/sodl-test-set): 200 test problems per bin, incl. never.
+    None of these problems were used for SFT/RL training or for picking checkpoints."""
+    probs = load_dataset("yuqing-wu/sodl-test-set", data_files="problems.parquet", split="train").to_pandas()
+    df = probs[probs["split"] == "test"]
+    if bins:
+        df = df[df["bin"].isin(bins)]
+    return df[["id", "problem", "answer", "bin", "n_correct"]].reset_index(drop=True)
+
+
 def load_test_problems(never_n, never_ids_file, seed):
+    """Midterm test set (yuqing-wu/sodl-difficulty-bins). It was used to pick the SFT checkpoints."""
     probs = load_dataset("yuqing-wu/sodl-difficulty-bins", "problems", split="train").to_pandas()
     test = probs[probs["split"] == "test"]
     never = probs[probs["bin"] == "never"]
@@ -88,6 +99,11 @@ def main():
     ap.add_argument("--seed", type=int, default=1, help="use a seed != 0 so base-model samples are fresh, not the labeling draws")
     ap.add_argument("--never_n", type=int, default=200)
     ap.add_argument("--never_ids", default=None, help="text file of never-bin ids to use (e.g. the hand-checked 200)")
+    ap.add_argument("--test_set", choices=["final", "midterm"], default="final",
+                    help='"final" = fresh sodl-test-set (default); "midterm" = old difficulty-bins test split')
+    ap.add_argument("--bins", nargs="*", default=None, help="only these bins, e.g. --bins hard never")
+    ap.add_argument("--keep_text", type=int, default=16,
+                    help="store response text for only the first K samples per problem (keeps files small)")
     ap.add_argument("--limit", type=int, default=None, help="only the first N problems per bin (smoke test)")
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
@@ -95,7 +111,12 @@ def main():
     from vllm import LLM, SamplingParams
 
     os.makedirs(args.out, exist_ok=True)
-    df = load_test_problems(args.never_n, args.never_ids, seed=0)
+    if args.test_set == "final":
+        df = load_final_test_problems(args.bins)
+    else:
+        df = load_test_problems(args.never_n, args.never_ids, seed=0)
+        if args.bins:
+            df = df[df["bin"].isin(args.bins)].reset_index(drop=True)
     if args.limit:
         df = df.groupby("bin", group_keys=False).head(args.limit).reset_index(drop=True)
     print(df["bin"].value_counts().to_string(), flush=True)
@@ -115,7 +136,8 @@ def main():
     rows = []
     for (_, r), o in zip(df.iterrows(), outs):
         for s, c in enumerate(o.outputs):
-            rows.append(dict(id=r["id"], bin=r["bin"], sample=s, response=c.text,
+            rows.append(dict(id=r["id"], bin=r["bin"], sample=s,
+                             response=c.text if s < args.keep_text else None,
                              n_tokens=len(c.token_ids), truncated=c.finish_reason == "length",
                              correct=grade(c.text, r["answer"])))
     resp = pd.DataFrame(rows)
