@@ -17,10 +17,10 @@ if [ ! -d "$P" ]; then
   mv sft_rl_difficulty_sodl_project-main "$P"
 fi
 cd "$P"
-grep -rl '/scratch/yw6974' scripts | xargs -r sed -i "s#/scratch/yw6974#/scratch/$USER#g"
+{ grep -rl '/scratch/yw6974' scripts || true; } | xargs -r sed -i "s#/scratch/yw6974#/scratch/$USER#g"
 echo "paths now: $(grep -h '^cd /scratch' scripts/rl.sbatch)"
 IMG=/share/apps/images/cuda13.0.1-cudnn9.13.0-ubuntu-24.04.3.sif
-singularity exec --bind /scratch $IMG bash -c "
+singularity exec $IMG bash -c "
   set -e
   # the image has no ensurepip: make the venv without pip, then bootstrap pip with get-pip.py
   [ -x .venv/bin/pip ] || { rm -rf .venv; python3 -m venv --without-pip .venv; }
