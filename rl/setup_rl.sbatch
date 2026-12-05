@@ -22,8 +22,10 @@ echo "paths now: $(grep -h '^cd /scratch' scripts/rl.sbatch)"
 IMG=/share/apps/images/cuda13.0.1-cudnn9.13.0-ubuntu-24.04.3.sif
 singularity exec --bind /scratch $IMG bash -c "
   set -e
-  [ -d .venv ] || python3 -m venv .venv
+  # the image has no ensurepip: make the venv without pip, then bootstrap pip with get-pip.py
+  [ -x .venv/bin/pip ] || { rm -rf .venv; python3 -m venv --without-pip .venv; }
   source .venv/bin/activate
+  [ -x .venv/bin/pip ] || { python3 -c \"import urllib.request; urllib.request.urlretrieve('https://bootstrap.pypa.io/get-pip.py', '/tmp/get-pip.py')\"; python3 /tmp/get-pip.py -q; }
   export PIP_CACHE_DIR=/scratch/$USER/pip_cache
   pip install -q --upgrade pip
   pip install -q -r requirements.txt 'trl>=1.17,<1.18'
