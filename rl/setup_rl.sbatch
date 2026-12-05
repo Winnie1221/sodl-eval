@@ -2,7 +2,7 @@
 #SBATCH --account=csci_ga_3033-134-2026fa
 #SBATCH --partition=n2c48m24
 #SBATCH --cpus-per-task=8
-#SBATCH --mem=32G
+#SBATCH --mem=20G
 #SBATCH --time=03:00:00
 #SBATCH --job-name=rl_setup
 #SBATCH --output=rl_setup_%j.log
