@@ -21,9 +21,20 @@ for r in sft_medium_1-2 sft_medium_5-7 sft_hard_1-2 sft_hard_5-7; do
   singularity exec /share/apps/images/cuda13.0.1-cudnn9.13.0-ubuntu-24.04.3.sif bash -c "
     source .venv/bin/activate
     export HF_HOME=/scratch/$USER/hf_cache HF_TOKEN=$TOKEN
-    hf upload TW3196/sodl-rl-${r}_8k $d . --repo-type model $flag \
-      --exclude '*/optimizer.pt' --exclude '*/scheduler.pt' --exclude '*/rng_state*.pth' \
-      --commit-message 'RL run ${r} (8k tokens, micro-batch 1, vllm-memory 0.35)'
+    hf upload TW3196/sodl-rl-${r}_8k $d . --repo-type model $flag --exclude 'checkpoint-*/*' \
+      --commit-message 'RL run ${r} (8k): training log, rollouts, validation'
   " || echo "upload of $r failed; rerun to resume"
+done
+echo RESULTS_DONE
+# second pass: the checkpoints (large)
+for r in sft_medium_1-2 sft_medium_5-7 sft_hard_1-2 sft_hard_5-7; do
+  d=output/rl/${r}_8k_v35
+  singularity exec /share/apps/images/cuda13.0.1-cudnn9.13.0-ubuntu-24.04.3.sif bash -c "
+    source .venv/bin/activate
+    export HF_HOME=/scratch/$USER/hf_cache HF_TOKEN=$TOKEN
+    hf upload TW3196/sodl-rl-${r}_8k $d . --repo-type model \\
+      --exclude '*/optimizer.pt' --exclude '*/scheduler.pt' --exclude '*/rng_state*.pth' \\
+      --commit-message 'RL run ${r} (8k): checkpoints'
+  " || echo "checkpoint upload of $r failed; rerun to resume"
 done
 echo PUSH_DONE
